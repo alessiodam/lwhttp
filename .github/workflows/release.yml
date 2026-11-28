@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish on CEagle, like v1.0.0
+        required: true
 
 permissions:
   contents: read
@@ -15,6 +20,7 @@ concurrency:
 jobs:
   verify:
     name: Verify tag
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -108,3 +114,43 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             --verify-tag \
             "${flags[@]}"
+
+  ceagle:
+    name: Publish to CEagle
+    needs: publish
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ceagle"
+          cd "$RUNNER_TEMP/ceagle"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern LWHTTP.8xv --pattern LWHTTP.lib --pattern lwhttp.h
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > NOTES.md
+          lwip=$(grep '^LWIP_CE_REF=' "$GITHUB_WORKSPACE/.github/ci-versions.env" | cut -d= -f2)
+          cat > ceagle.toml <<TOML
+          project = "lwhttp"
+          files   = ["LWHTTP.8xv", "LWHTTP.lib", "lwhttp.h"]
+          main    = "LWHTTP"
+
+          [dependencies]
+          lwip-ce = ">=${lwip#v}"
+          TOML
+
+      - uses: TICEagle/publish@v1
+        with:
+          version: ${{ env.TAG }}
+          working-directory: ${{ runner.temp }}/ceagle
+          notes: NOTES.md
