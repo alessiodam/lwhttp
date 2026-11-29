@@ -11,7 +11,10 @@
 
 ## Install the library
 
-Build LWHTTP and copy its stub and header into CEdev:
+Prebuilt `LWHTTP.8xv`, `LWHTTP.lib` and `lwhttp.h` are published on [CEagle](https://ceagle.cc/p/lwhttp). Send
+`LWHTTP.8xv` to the calculator, copy `LWHTTP.lib` into `$CEDEV/lib/libload` and `lwhttp.h` into `$CEDEV/include`.
+
+To build from source instead, copy its stub and header into CEdev with:
 
 ```sh
 git clone https://github.com/alessiodam/lwhttp
@@ -21,8 +24,6 @@ make install
 
 This produces `bin/LWHTTP.8xv` (the LibLoad library) and `bin/LWHTTP.lib` (the link stub), and installs
 `LWHTTP.lib` plus `lwhttp.h` into `$CEDEV/lib/libload` and `$CEDEV/include`.
-
-Prebuilt files are attached to every [release](https://github.com/alessiodam/lwhttp/releases).
 
 ## Set up a program
 

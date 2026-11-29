@@ -7,7 +7,7 @@ og:description: HTTP/1.1 and HTTPS client library for the TI-84 Plus CE, built o
 An asynchronous HTTP/1.1 and HTTPS client library for the TI-84 Plus CE, built on
 [lwIP-CE](https://github.com/cagscalclabs/lwip-ce) and shipped as a LibLoad library.
 
-[Get started](getting-started.md) · [API reference](api/index.md) · [GitHub](https://github.com/alessiodam/lwhttp)
+[Get started](getting-started.md) · [Install from CEagle](https://ceagle.cc/p/lwhttp) · [API reference](api/index.md) · [GitHub](https://github.com/alessiodam/lwhttp)
 
 ::::{grid} 1 2 2 3
 :gutter: 3
