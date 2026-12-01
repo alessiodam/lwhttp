@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+Rebuild of 1.0.0 against lwIP-CE `v3.2.0`. The source is unchanged.
+
+- lwIP-CE 3.2 is not binary compatible with 3.0, so 1.0.0, built against `v3.0.0`, aborts on its first request when it
+  runs with lwIP-CE 3.2.x, which CEagle installs with it. 1.0.1 is built with the current CI pins (lwIP-CE `v3.2.0`,
+  ce-libify `v1.1.3`, CE toolchain `v15.0`) and requires lwIP-CE 3.2.0 or newer.
+
 ## 1.0.0
 
 First stable release. ABI and API are unchanged from rc2.

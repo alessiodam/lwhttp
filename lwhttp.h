@@ -14,7 +14,7 @@ extern "C" {
 /** Minor version of the library this header belongs to. */
 #define LWHTTP_VERSION_MINOR 0
 /** Patch version of the library this header belongs to. */
-#define LWHTTP_VERSION_PATCH 0
+#define LWHTTP_VERSION_PATCH 1
 /**
  * Version as a SemVer 2.0.0 string, ``"MAJOR.MINOR.PATCH"`` with an optional ``-prerelease`` suffix such as
  * ``"1.0.0-rc1"``.
@@ -22,7 +22,7 @@ extern "C" {
  * Also used in the default ``User-Agent`` (``"LWHTTP/" LWHTTP_VERSION_STRING``). Compare with
  * :c:func:`lwhttp_version_string` to detect a header/library mismatch.
  */
-#define LWHTTP_VERSION_STRING "1.0.0"
+#define LWHTTP_VERSION_STRING "1.0.1"
 
 /**
  * Body length meaning "not known in advance".
