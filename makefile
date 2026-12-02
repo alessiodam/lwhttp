@@ -12,16 +12,12 @@ PYTHON ?= python3
 SPHINX_BUILD ?= sphinx-build
 LIB_BUDGET ?= 32768
 ABI_BASE ?= $(shell git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)
-CEMU_AUTOTESTER ?= cemu-autotester
-AUTOTESTER_ROM ?=
+CEBOX ?= cebox
 LWIP_DIST ?= ../lwip-ce/build
 CLIBS ?= clibs.8xg
 TRUSTSTORE ?=
-USB_STEP ?=
 HTTPTEST_MODE ?= offline
-LWIP_INSTALL_CRC ?= F7C03D8D
-HTTPTEST_VERDICT_CRC ?= 46258A1A
-HTTPTEST_TIMEOUT ?= 900000
+HTTPTEST_TIMEOUT ?= 1800
 VERSION := $(shell sed -n 's/^\#define LWHTTP_VERSION_STRING "\(.*\)"/\1/p' lwhttp.h)
 CORE := src/parser.c src/headers.c src/writer.c src/url.c src/util.c
 SHARED_TESTS := tests/device/src/check.c tests/device/src/unit.c
@@ -32,7 +28,7 @@ EXAMPLES := $(wildcard examples/*/makefile)
 CI_FILES := tests/device/ci
 
 .PHONY: all build test docs docs-check coverage fuzz $(FUZZERS:%=fuzz-%) lint format exports abi-check size-check install examples httptest \
-	emulator-test emulator-test-local package clean version
+	emulator-files emulator-test package clean version
 
 all: build
 
@@ -73,7 +69,7 @@ lint:
 	$(CLANG_FORMAT) --dry-run --Werror $(FORMATTED)
 	$(CPPCHECK) --error-exitcode=1 --enable=warning,performance,portability --std=c11 --quiet \
 		--suppress=missingIncludeSystem -I . $(HOST_SOURCES) tests/fuzz/*.c
-	$(PYTHON) -m py_compile tests/device/autotest.py tests/device/httplog.py docs/conf.py docs/check_exports.py \
+	$(PYTHON) -m py_compile docs/conf.py docs/check_exports.py \
 		.github/scripts/semver.py
 	$(PYTHON) -I .github/scripts/semver.py --self-test
 	$(PYTHON) -I .github/scripts/semver.py --check-header
@@ -112,21 +108,17 @@ examples: install
 httptest: install
 	$(MAKE) -C tests/device
 
-emulator-test: httptest
-	rm -rf $(CI_FILES) tests/device/HTTPLOG.8xv
+emulator-files: httptest
+	rm -rf $(CI_FILES) tests/device/HTTPLOG.txt
 	mkdir -p $(CI_FILES) obj
 	cp $(LWIP_DIST)/appinst/*.8x* $(LWIP_DIST)/lwip.8xv bin/LWHTTP.8xv $(CLIBS) $(TRUSTSTORE) $(CI_FILES)/
 	printf '%.1s' $(HTTPTEST_MODE) > obj/httpci.bin
 	$(CONVBIN) -i obj/httpci.bin -o $(CI_FILES)/HTTPCI.8xv -j bin -k 8xv -n HTTPCI
-	$(PYTHON) -I tests/device/autotest.py --files $(CI_FILES) --install-crc $(LWIP_INSTALL_CRC) \
-		--verdict-crc $(HTTPTEST_VERDICT_CRC) --timeout $(HTTPTEST_TIMEOUT) --save-var --mode $(HTTPTEST_MODE) \
-		$(if $(USB_STEP),--usb '$(USB_STEP)') --out tests/device/autotest.json
-	cd tests/device && AUTOTESTER_ROM="$(AUTOTESTER_ROM)" $(CEMU_AUTOTESTER) "$$PWD/autotest.json"; status=$$?; \
-		$(PYTHON) -I httplog.py HTTPLOG.8xv || status=1; exit $$status
+	ls $(CI_FILES) > obj/files.txt
+	mv obj/files.txt $(CI_FILES)/
 
-# emulator-test on this machine, in a rootless network namespace like CI's.
-emulator-test-local:
-	tests/device/netns.sh $(MAKE) emulator-test USB_STEP='usb|eth,cemu0,dhcp=192.168.84.2/24,gw=192.168.84.1,dns=1.1.1.1'
+emulator-test: emulator-files
+	$(CEBOX) test tests/device --timeout $(HTTPTEST_TIMEOUT)
 
 package: build
 	$(CE_LIBIFY) package --release $(VERSION)
@@ -138,4 +130,4 @@ clean:
 	$(CE_LIBIFY) clean
 	$(foreach m,$(EXAMPLES),$(MAKE) -C $(dir $(m)) clean &&) true
 	$(MAKE) -C tests/device clean
-	rm -rf $(CI_FILES) tests/device/autotest.json tests/device/HTTPLOG.8xv
+	rm -rf $(CI_FILES) tests/device/HTTPLOG.txt cebox-artifacts

@@ -7,8 +7,10 @@ examples/*/obj/
 tests/device/bin/
 tests/device/obj/
 tests/device/ci/
-tests/device/autotest.json
+cebox-artifacts/
+cebox-report/
 tests/device/*.8xv
+tests/device/HTTPLOG.txt
 __pycache__/
 .ci/
 CEdev/

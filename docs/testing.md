@@ -37,10 +37,12 @@ for diagnosis.
 ## Emulator
 
 ```sh
-make emulator-test AUTOTESTER_ROM=/path/to/rom LWIP_DIST=../lwip-ce/build CLIBS=clibs.8xg
+make emulator-test CEBOX_ROM=/path/to/rom LWIP_DIST=../lwip-ce/build CLIBS=clibs.8xg TRUSTSTORE=lwIPCERT.8xv
 ```
 
-Runs HTTPTEST in CEmu's autotester; the result is read back from the screen and from `HTTPLOG`. `HTTPTEST_MODE`
+Runs HTTPTEST in [CEbox](https://github.com/alessiodam/CEbox) through `cebox test` and
+`tests/device/httptest.test.lua`. The test installs lwIP-CE, plugs in CEbox's emulated Ethernet adapter, runs
+HTTPTEST and reads the verdict from `HTTPLOG`, which it also writes to `tests/device/HTTPLOG.txt`. `HTTPTEST_MODE`
 picks the suite:
 
 | Mode | What runs |
@@ -49,24 +51,18 @@ picks the suite:
 | `full` | Adds the network suite against a local httpbin, example.com and the failure cases. |
 | `extended` | Adds the TLS chain probes against third-party hosts and the WebSocket upgrade. |
 
-The network modes need [CEmu-lwIP-CE](https://github.com/alessiodam/CEmu-lwIP-CE)'s autotester, a TAP interface and
-the lwIP-CE truststore, which [cemu-net-action](https://github.com/alessiodam/cemu-net-action) sets up in CI:
-
-```sh
-make emulator-test HTTPTEST_MODE=full TRUSTSTORE=lwIPCERT.8xv \
-  USB_STEP='usb|eth,cemu0,dhcp=192.168.84.2/24,gw=192.168.84.1,dns=1.1.1.1' ...
-```
-
-The plain HTTP cases talk to [httpbin](https://github.com/psf/httpbin) on the TAP gateway, ports 8080 and 8081 (the
-second port is a separate origin for the cross-origin redirect checks), so they do not depend on public rate limits:
+The network reaches this computer through CEbox's built-in NAT, which needs no root. The plain HTTP cases talk to
+[httpbin](https://github.com/psf/httpbin) at `192.168.84.1`, ports 8080 and 8081 (the second port is a separate origin
+for the cross-origin redirect checks), which the test maps to `127.0.0.1`:
 
 ```sh
 python3 -m venv ~/.httpbin && ~/.httpbin/bin/pip install httpbin gunicorn
-~/.httpbin/bin/gunicorn -D -k gthread --threads 8 -b 192.168.84.1:8080 -b 192.168.84.1:8081 httpbin:app
+~/.httpbin/bin/gunicorn -D -k gthread --threads 8 -b 127.0.0.1:8080 -b 127.0.0.1:8081 httpbin:app
 ```
 
-TLS is slow in the emulator. If the `extended` suite runs out of time, raise `HTTPTEST_TIMEOUT` (milliseconds, 900000
-by default).
+In CI, [CEbox-action](https://github.com/alessiodam/CEbox-action) installs CEbox, decrypts the ROM and runs the test.
+
+If the `extended` suite runs out of time, raise `HTTPTEST_TIMEOUT` (seconds, 1800 by default).
 
 ## Continuous integration
 

@@ -45,7 +45,7 @@ One heap block per client, zero-copy body delivery, no division or 64-bit math o
 :::{grid-item-card} {octicon}`beaker;1.1em;sd-text-primary` Tested everywhere
 :link: testing
 :link-type: doc
-Host unit tests with sanitizers, fuzzing, coverage, CEmu emulator runs and a hardware suite.
+Host unit tests with sanitizers, fuzzing, coverage, CEbox emulator runs and a hardware suite.
 :::
 ::::
 

@@ -205,7 +205,7 @@ jobs:
           if-no-files-found: error
 
   emulator:
-    name: Emulator tests (CEmu, ${{ matrix.mode }})
+    name: Emulator tests (CEbox, ${{ matrix.mode }})
     needs: build
     runs-on: ubuntu-latest
     strategy:
@@ -228,7 +228,7 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Emulator tests skipped::Set CE_ROM_KEY and the R2_* secrets to run HTTPTEST on CEmu."
+            echo "::notice title=Emulator tests skipped::Set CE_ROM_KEY and the R2_* secrets to run HTTPTEST on CEbox."
           fi
 
       - name: Load pinned versions
@@ -240,24 +240,15 @@ jobs:
         if: steps.rom.outputs.available == 'true'
         id: cedev
 
-      - uses: alessiodam/cemu-net-action@v1.1
-        if: steps.rom.outputs.available == 'true'
-        id: cemu
-        with:
-          truststore: true
-          cemu-ref: ${{ steps.versions.outputs.CEMU_REF }}
-
-      - name: Start local httpbin
+      - name: Install httpbin
         if: steps.rom.outputs.available == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/httpbin"
           "$RUNNER_TEMP/httpbin/bin/pip" install -q "httpbin==${{ steps.versions.outputs.HTTPBIN_VERSION }}" gunicorn
-          "$RUNNER_TEMP/httpbin/bin/gunicorn" -D -k gthread --threads 8 -b 192.168.84.1:8080 -b 192.168.84.1:8081 httpbin:app
 
-      - name: Fetch ROM and CE libraries
+      - name: Fetch ROM, CE libraries and truststore
         if: steps.rom.outputs.available == 'true'
         env:
-          CE_ROM_KEY: ${{ secrets.CE_ROM_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -272,31 +263,51 @@ jobs:
             head -c 600 "$RUNNER_TEMP/ce.rom.gpg" | tr -cd '[:print:]\n' | sed 's/^/  /'
             exit 1
           fi
-          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase "$CE_ROM_KEY" \
-            --output "$RUNNER_TEMP/ce.rom" --decrypt "$RUNNER_TEMP/ce.rom.gpg"
-          rm -f "$RUNNER_TEMP/ce.rom.gpg"
           gh release download "${{ steps.versions.outputs.CLIBS_REF }}" --repo CE-Programming/libraries \
             --pattern clibs.8xg --dir "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lwIPCERT.8xv" \
+            https://github.com/cagscalclabs/lwip-ce/releases/download/truststore-latest/lwIPCERT.8xv
 
-      - name: Run HTTPTEST on CEmu
+      - name: Stage HTTPTEST files
         if: steps.rom.outputs.available == 'true'
         run: |
-          make emulator-test \
+          make emulator-files \
             HTTPTEST_MODE=${{ matrix.mode }} \
             LWIP_DIST="${{ steps.cedev.outputs.lwip-dist }}" \
             CLIBS="$RUNNER_TEMP/clibs.8xg" \
-            TRUSTSTORE="${{ steps.cemu.outputs.truststore }}" \
-            USB_STEP="${{ steps.cemu.outputs.usb-step }}" \
-            CEMU_AUTOTESTER="${{ steps.cemu.outputs.autotester }}" \
-            AUTOTESTER_ROM="$RUNNER_TEMP/ce.rom"
+            TRUSTSTORE="$RUNNER_TEMP/lwIPCERT.8xv"
 
-      - name: Remove ROM
+      - name: Run HTTPTEST on CEbox
+        if: steps.rom.outputs.available == 'true'
+        uses: alessiodam/CEbox-action@main
+        with:
+          version: ${{ steps.versions.outputs.CEBOX_REF }}
+          rom-encrypted: ${{ runner.temp }}/ce.rom.gpg
+          rom-passphrase: ${{ secrets.CE_ROM_KEY }}
+          paths: tests/device
+          timeout: 1800
+          service: >-
+            "$RUNNER_TEMP/httpbin/bin/gunicorn" -k gthread --threads 8
+            -b 127.0.0.1:8080 -b 127.0.0.1:8081 httpbin:app
+          wait-for: 127.0.0.1:8080, 127.0.0.1:8081
+          artifact-name: httptest-emulator-${{ matrix.mode }}
+
+      - name: Publish HTTPLOG
         if: always() && steps.rom.outputs.available == 'true'
-        run: shred -u "$RUNNER_TEMP/ce.rom" 2>/dev/null || true
+        run: |
+          [ -f tests/device/HTTPLOG.txt ] || exit 0
+          {
+            echo "## HTTPTEST on CEbox (${{ matrix.mode }})"
+            echo
+            echo '```'
+            cat tests/device/HTTPLOG.txt
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         if: always() && steps.rom.outputs.available == 'true'
         with:
           name: httptest-emulator-log-${{ matrix.mode }}
-          path: tests/device/HTTPLOG.8xv
+          path: tests/device/HTTPLOG.txt
           if-no-files-found: ignore
