@@ -281,7 +281,6 @@ jobs:
         if: steps.rom.outputs.available == 'true'
         uses: alessiodam/CEbox-action@main
         with:
-          version: ${{ steps.versions.outputs.CEBOX_REF }}
           rom-encrypted: ${{ runner.temp }}/ce.rom.gpg
           rom-passphrase: ${{ secrets.CE_ROM_KEY }}
           paths: tests/device
