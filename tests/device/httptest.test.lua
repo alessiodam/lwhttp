@@ -14,7 +14,6 @@ test("HTTPTEST", function(calc)
   end
   calc:press("left", "enter")
   calc:usb_attach("ethernet", {aliases = {["192.168.84.1"] = "127.0.0.1"}})
-  calc:run{until_stable = true}
   calc:launch("HTTPTEST")
   for _ = 1, 1500 do
     calc:run{frames = 60}
