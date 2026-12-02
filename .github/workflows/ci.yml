@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  CE_ROM_OBJECT: ti84pce/ce.rom.gpg
+  CE_ROM_URL: https://portfolio-s3.alessiodam.dev/ti84pce/ce.rom.gpg
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -23,7 +23,7 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Load pinned versions
         id: versions
@@ -47,7 +47,7 @@ jobs:
     name: ABI compatibility
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -84,7 +84,7 @@ jobs:
             cflags: -O2 -m32
             packages: gcc-multilib
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install packages
         if: matrix.packages
@@ -99,7 +99,7 @@ jobs:
     name: Coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Load pinned versions
         id: versions
@@ -119,7 +119,7 @@ jobs:
             cat obj/coverage/coverage.md
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: obj/coverage/*.html
@@ -133,14 +133,14 @@ jobs:
       matrix:
         target: [parser, url, misc]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Load pinned versions
         id: versions
         run: grep -E '^[A-Z_]+=' .github/ci-versions.env >> "$GITHUB_OUTPUT"
 
       - name: Restore corpus
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: obj/fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
@@ -151,7 +151,7 @@ jobs:
 
       - name: Upload crash inputs
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-crashes-${{ matrix.target }}
           path: obj/fuzz/${{ matrix.target }}-*
@@ -161,7 +161,7 @@ jobs:
     name: Build (CE toolchain)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-cedev
 
@@ -191,7 +191,7 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lwhttp-build
           path: |
@@ -213,22 +213,18 @@ jobs:
       matrix:
         mode: [full, extended]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check for ROM secrets
         id: rom
         env:
           CE_ROM_KEY: ${{ secrets.CE_ROM_KEY }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          if [ -n "$CE_ROM_KEY" ] && [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_BUCKET" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
+          if [ -n "$CE_ROM_KEY" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Emulator tests skipped::Set CE_ROM_KEY and the R2_* secrets to run HTTPTEST on CEbox."
+            echo "::notice title=Emulator tests skipped::Set the CE_ROM_KEY secret to run HTTPTEST on CEbox."
           fi
 
       - name: Load pinned versions
@@ -246,23 +242,11 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/httpbin"
           "$RUNNER_TEMP/httpbin/bin/pip" install -q "httpbin==${{ steps.versions.outputs.HTTPBIN_VERSION }}" gunicorn
 
-      - name: Fetch ROM, CE libraries and truststore
+      - name: Fetch CE libraries and truststore
         if: steps.rom.outputs.available == 'true'
         env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          status=$(curl -sS --retry 3 --aws-sigv4 "aws:amz:auto:s3" --user "$R2_ACCESS_KEY_ID:$R2_SECRET_ACCESS_KEY" \
-            -o "$RUNNER_TEMP/ce.rom.gpg" -w '%{http_code}' \
-            "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com/$R2_BUCKET/${{ env.CE_ROM_OBJECT }}")
-          if [ "$status" != 200 ]; then
-            echo "::error title=ROM download failed::HTTP $status"
-            head -c 600 "$RUNNER_TEMP/ce.rom.gpg" | tr -cd '[:print:]\n' | sed 's/^/  /'
-            exit 1
-          fi
           gh release download "${{ steps.versions.outputs.CLIBS_REF }}" --repo CE-Programming/libraries \
             --pattern clibs.8xg --dir "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/lwIPCERT.8xv" \
@@ -279,9 +263,9 @@ jobs:
 
       - name: Run HTTPTEST on CEbox
         if: steps.rom.outputs.available == 'true'
-        uses: alessiodam/CEbox-action@main
+        uses: alessiodam/CEbox-action@5c5b073d9b984a6300609c9e9b3c77fcc0a49c36962f0385d9b39ccc543f3145 # main
         with:
-          rom-encrypted: ${{ runner.temp }}/ce.rom.gpg
+          rom-url: ${{ env.CE_ROM_URL }}
           rom-passphrase: ${{ secrets.CE_ROM_KEY }}
           paths: tests/device
           timeout: 1800
@@ -304,7 +288,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.rom.outputs.available == 'true'
         with:
           name: httptest-emulator-log-${{ matrix.mode }}

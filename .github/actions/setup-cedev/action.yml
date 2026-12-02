@@ -36,7 +36,7 @@ runs:
 
     - name: Cache CEdev
       id: cache
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/CEdev
         key: cedev-${{ runner.os }}-${{ steps.versions.outputs.TOOLCHAIN_REF }}-${{ steps.versions.outputs.CE_LIBIFY_REF }}-${{ steps.ref.outputs.mode }}
@@ -48,7 +48,7 @@ runs:
 
     - name: Set up Go
       if: steps.cache.outputs.cache-hit != 'true'
-      uses: actions/setup-go@v7
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: ${{ steps.versions.outputs.GO_VERSION }}
 
@@ -80,7 +80,7 @@ runs:
 
     - name: Check out lwIP-CE
       if: steps.ref.outputs.mode == 'source'
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: cagscalclabs/lwip-ce
         ref: ${{ steps.ref.outputs.ref }}
@@ -90,7 +90,7 @@ runs:
 
     - name: Check out convbin
       if: steps.ref.outputs.mode == 'source'
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: mateoconlechuga/convbin
         ref: ${{ steps.versions.outputs.CONVBIN_REF }}
